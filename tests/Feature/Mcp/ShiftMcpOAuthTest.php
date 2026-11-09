@@ -3,6 +3,7 @@
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
@@ -256,3 +257,22 @@ test('rejects authorization and token requests for another resource', function (
         ->assertBadRequest()
         ->assertJsonPath('error', 'invalid_target');
 });
+
+test('logs only the OAuth error code and status for rejected refreshes', function (array $resource, string $error) {
+    $clientId = registerMcpOAuthClient();
+    Log::spy();
+
+    $this->postJson('/oauth/token', [
+        'grant_type' => 'refresh_token',
+        'client_id' => $clientId,
+        'refresh_token' => 'synthetic-invalid-token',
+        ...$resource,
+    ])->assertBadRequest()->assertJsonPath('error', $error);
+
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->with('SHIFT MCP OAuth refresh rejected', ['error' => $error, 'status' => 400]);
+})->with([
+    'missing resource' => [[], 'invalid_target'],
+    'invalid token' => [['resource' => 'https://shift.test/mcp/shift'], 'invalid_grant'],
+]);
