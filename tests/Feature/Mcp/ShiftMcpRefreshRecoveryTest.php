@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Log;
 use Laravel\Passport\ClientRepository;
 
 beforeEach(function (): void {
@@ -42,7 +43,15 @@ test('keeps a fixed recovery deadline and decreases the access token lifetime', 
         ->and(App\Models\McpRefreshRecovery::firstOrFail()->expires_at->equalTo($deadline))->toBeTrue();
 
     $this->travelTo($deadline);
+    Log::spy();
     $this->postJson('/oauth/token', $request)->assertBadRequest()->assertJsonPath('error', 'invalid_grant');
+    Log::shouldHaveReceived('warning')
+        ->once()
+        ->with('SHIFT MCP OAuth refresh rejected', [
+            'error' => 'invalid_grant',
+            'status' => 400,
+            'reason' => 'refresh_token_revoked',
+        ]);
     $this->assertDatabaseCount('oauth_access_tokens', 2);
 });
 

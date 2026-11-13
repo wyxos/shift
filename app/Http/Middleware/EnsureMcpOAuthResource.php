@@ -34,10 +34,22 @@ class EnsureMcpOAuthResource
                 'invalid_scope', 'unauthorized_client', 'unsupported_grant_type' => $payload['error'],
                 default => 'unknown',
             };
+            $reason = match ($error) {
+                'invalid_target' => $resource === '' ? 'resource_missing' : 'resource_mismatch',
+                'invalid_grant' => match ($payload['hint'] ?? null) {
+                    'Cannot decrypt the refresh token' => 'refresh_token_decryption_failed',
+                    'Token is not linked to client' => 'refresh_token_client_mismatch',
+                    'Token has expired' => 'refresh_token_expired',
+                    'Token has been revoked' => 'refresh_token_revoked',
+                    default => 'unknown',
+                },
+                default => $error,
+            };
 
             Log::warning('SHIFT MCP OAuth refresh rejected', [
                 'error' => $error,
                 'status' => $response->getStatusCode(),
+                'reason' => $reason,
             ]);
         }
 

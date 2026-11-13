@@ -258,7 +258,7 @@ test('rejects authorization and token requests for another resource', function (
         ->assertJsonPath('error', 'invalid_target');
 });
 
-test('logs only the OAuth error code and status for rejected refreshes', function (array $resource, string $error) {
+test('logs only the OAuth error code, status and fixed reason for rejected refreshes', function (array $resource, string $error, string $reason) {
     $clientId = registerMcpOAuthClient();
     Log::spy();
 
@@ -271,8 +271,8 @@ test('logs only the OAuth error code and status for rejected refreshes', functio
 
     Log::shouldHaveReceived('warning')
         ->once()
-        ->with('SHIFT MCP OAuth refresh rejected', ['error' => $error, 'status' => 400]);
+        ->with('SHIFT MCP OAuth refresh rejected', ['error' => $error, 'status' => 400, 'reason' => $reason]);
 })->with([
-    'missing resource' => [[], 'invalid_target'],
-    'invalid token' => [['resource' => 'https://shift.test/mcp/shift'], 'invalid_grant'],
+    'missing resource' => [[], 'invalid_target', 'resource_missing'],
+    'invalid token' => [['resource' => 'https://shift.test/mcp/shift'], 'invalid_grant', 'refresh_token_decryption_failed'],
 ]);
