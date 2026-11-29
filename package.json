@@ -18,7 +18,7 @@
         "format:check": "prettier --check resources/ .github/workflows/",
         "lint": "eslint . --fix",
         "lint:check": "eslint .",
-        "pint:check": "vendor/bin/pint --test",
+        "pint:check": "vendor/bin/pint --test && composer run check:testing",
         "test": "vitest run",
         "test:php": "composer run test",
         "test:watch": "vitest",
