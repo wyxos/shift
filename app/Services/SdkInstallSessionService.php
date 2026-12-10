@@ -7,6 +7,7 @@ use App\Events\SdkInstallSessionApproved;
 use App\Models\Organisation;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\ReverbClientConfig;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -70,33 +71,14 @@ class SdkInstallSessionService
 
     public function realtimeMetadata(string $deviceCode): ?array
     {
-        $key = config('reverb.apps.apps.0.key') ?: config('broadcasting.connections.reverb.key');
+        $config = ReverbClientConfig::resolve();
 
-        if (! is_string($key) || $key === '') {
+        if ($config === null) {
             return null;
         }
 
-        $reverbOptions = config('reverb.apps.apps.0.options', []);
-        $broadcastOptions = config('broadcasting.connections.reverb.options', []);
-        $appUrlHost = parse_url((string) config('app.url'), PHP_URL_HOST);
-
-        $host = data_get($reverbOptions, 'host')
-            ?: data_get($broadcastOptions, 'host')
-            ?: $appUrlHost
-            ?: 'localhost';
-        $port = data_get($reverbOptions, 'port')
-            ?: data_get($broadcastOptions, 'port')
-            ?: 443;
-        $scheme = data_get($reverbOptions, 'scheme')
-            ?: data_get($broadcastOptions, 'scheme')
-            ?: 'https';
-
         return [
-            'broadcaster' => 'reverb',
-            'key' => $key,
-            'ws_host' => $host,
-            'ws_port' => (int) $port,
-            'scheme' => $scheme,
+            ...$config,
             'channel' => SdkInstallSessionApproved::channelName($deviceCode),
             'event' => 'sdk-install.approved',
         ];

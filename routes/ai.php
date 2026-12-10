@@ -3,6 +3,7 @@
 use App\Http\Controllers\Mcp\AccessTokenController;
 use App\Http\Controllers\Mcp\OAuthAuthorizationServerController;
 use App\Http\Controllers\Mcp\OAuthProtectedResourceController;
+use App\Http\Controllers\Mcp\RealtimeController;
 use App\Http\Controllers\Mcp\RegisterOAuthClientController;
 use App\Http\Middleware\AddMcpOAuthChallenge;
 use App\Http\Middleware\EnsureMcpOAuthAudience;
@@ -59,4 +60,18 @@ if (config('shift_mcp.http_enabled')) {
                 'throttle:60,1',
             ]);
     });
+
+    Route::prefix('mcp')
+        ->middleware([
+            'auth:mcp',
+            EnsureMcpOAuthAudience::class,
+            CheckToken::using(ShiftMcpAccess::READ_SCOPE),
+            'throttle:60,1',
+        ])
+        ->group(function (): void {
+            Route::get('/realtime', [RealtimeController::class, 'show'])
+                ->name('mcp.realtime');
+            Route::post('/broadcasting/auth', [RealtimeController::class, 'authorizeChannel'])
+                ->name('mcp.broadcasting.auth');
+        });
 }
