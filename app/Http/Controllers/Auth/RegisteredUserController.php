@@ -120,6 +120,6 @@ class RegisteredUserController extends Controller
             return to_route('organisations.index', ['highlight' => $request->organisation_id]);
         }
 
-        return to_route('dashboard');
+        return redirect()->intended(route('dashboard', absolute: false));
     }
 }

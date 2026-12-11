@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\RegistrationPolicy;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+
+        // OAuth clients can send `prompt=create` (OpenID Connect account creation) to open registration instead of login.
+        $middleware->redirectGuestsTo(fn (Request $request): string => $request->routeIs('passport.authorizations.authorize')
+            && $request->query('prompt') === 'create'
+            && RegistrationPolicy::tryFrom((string) config('shift.registration_mode')) === RegistrationPolicy::Open
+                ? route('register')
+                : route('login'));
 
         $middleware->web(append: [
             HandleAppearance::class,

@@ -276,3 +276,49 @@ test('logs only the OAuth error code, status and fixed reason for rejected refre
     'missing resource' => [[], 'invalid_target', 'resource_missing'],
     'invalid token' => [['resource' => 'https://shift.test/mcp/shift'], 'invalid_grant', 'refresh_token_decryption_failed'],
 ]);
+
+test('sends guests to registration when an OAuth client asks to create an account', function (string $mode, string $destination) {
+    config(['shift.registration_mode' => $mode]);
+    $query = http_build_query([
+        'client_id' => registerMcpOAuthClient(),
+        'redirect_uri' => 'http://127.0.0.1:43123/callback',
+        'response_type' => 'code',
+        'scope' => 'mcp:read',
+        'state' => 'oauth-state',
+        'code_challenge' => str_repeat('a', 43),
+        'code_challenge_method' => 'S256',
+        'resource' => 'https://shift.test/mcp/shift',
+        'prompt' => 'create',
+    ]);
+
+    $this->get('/oauth/authorize?'.$query)->assertRedirect(route($destination));
+})->with([
+    'open registration' => ['open', 'register'],
+    'invite-only registration' => ['invite_only', 'login'],
+]);
+
+test('sends guests to login for ordinary OAuth authorization', function () {
+    $query = http_build_query([
+        'client_id' => registerMcpOAuthClient(),
+        'redirect_uri' => 'http://127.0.0.1:43123/callback',
+        'response_type' => 'code',
+        'resource' => 'https://shift.test/mcp/shift',
+    ]);
+
+    $this->get('/oauth/authorize?'.$query)->assertRedirect(route('login'));
+});
+
+test('returns newly registered users to the OAuth authorization they started', function () {
+    $authorizeUrl = 'https://shift.test/oauth/authorize?client_id=desktop&prompt=create';
+
+    $this->withSession(['url.intended' => $authorizeUrl])
+        ->post('/register', [
+            'name' => 'Desktop User',
+            'email' => 'desktop-user@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ])
+        ->assertRedirect($authorizeUrl);
+
+    $this->assertAuthenticated();
+});
